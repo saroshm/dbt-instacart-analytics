@@ -1,0 +1,7 @@
+snapshots:
+  - name: dim_products_snapshot
+    relation: ref('dim_products')
+    config:
+      unique_key: product_id
+      strategy: check
+      check_cols:  ['segment', 'reorder_rate']

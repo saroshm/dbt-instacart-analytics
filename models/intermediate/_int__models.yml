@@ -1,0 +1,59 @@
+version: 2
+
+models:
+  - name: int_order_products_users         
+    description: >
+        One row per order per product. Materialized as table. Composite key : order_id and product_id.
+        Reused by fct_order_products, dim_products and dim_users
+        Source is stg_instacart__order_products__prior,stg_instacart__order_products__train,stg_instacart__orders.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['order_id', 'product_id']
+    columns:
+      - name: order_id       
+        description: part of composite key on the table. Unique for each order.
+        data_tests:
+          - not_null
+      - name: product_id       
+        description: part of composite key on the table. Unique for each product.
+        data_tests:
+          - not_null
+      - name: add_to_cart_order
+        description: Position of the product added to cart.
+      - name: reordered    
+        description: Tells if the customer has ordered the product before or not, where 1 means it has been ordered before.
+      - name: user_id    
+        description: Customer ID of the order coming from orders data.
+        data_tests:
+          - not_null
+      - name: order_number
+        description: The number of the order. Data contains orders of customers with atleast 4 and at max 100 orders.
+        data_tests:
+          - not_null
+      - name: eval_set
+        description: Describes if the data set is prior or train.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['prior', 'train']
+      - name: is_first_order
+        description: Describes if its the customers first order.
+        data_tests:
+          - not_null
+      - name: basket_size
+        description: Describes the total number of products/line in the order. Max of column add_to_cart_order partitioned on order ID.
+        data_tests:
+          - not_null
+
+
+
+ 
+
+  
+
+
+ 
+
+

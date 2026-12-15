@@ -1,0 +1,145 @@
+version: 2
+
+models:
+  - name: stg_tpch__orders           
+    description: One row per order.
+    columns:
+      - name: order_id       
+        description: Primary key in the table.
+        data_tests:
+          - unique 
+          - not_null
+      - name: order_status
+        description: '{{ doc("order_status") }}'
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['P', 'O', 'F']
+      - name: customer_id                    
+        description: '{{ doc("customer_id") }}'
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__customers')       
+                field: customer_id           
+  - name: stg_tpch__customers       
+    description: One row per customer.
+    columns:
+      - name: customer_id       
+        description: '{{ doc("customer_id") }}'
+        data_tests:
+          - unique 
+          - not_null
+      - name: nation_id    
+        description: Foreign key coming from Nations. Join on nation_id in stg_tpch__nations.              
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__nations')      
+                field: nation_id           
+  - name: stg_tpch__nations   
+    description: One row per nation.
+    columns:
+      - name: nation_id   
+        description: Primary key in the table.     
+        data_tests:
+          - unique 
+          - not_null
+      - name: region_id   
+        description: Foreign key in the table. Join based on region_id in stg_tpch__regions.                
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__regions')      
+                field: region_id          
+  - name: stg_tpch__parts   
+    description: One row per part.         
+    columns:
+      - name: part_id
+        description: Primary key in the table.        
+        data_tests:
+          - unique 
+          - not_null
+  - name: stg_tpch__regions 
+    description: One row per region.   
+    columns:
+      - name: region_id  
+        description: Primary key in the table.         
+        data_tests:
+          - unique 
+          - not_null
+  - name: stg_tpch__suppliers 
+    description: One row per supplier.           
+    columns:
+      - name: supplier_id   
+        description: Primary key in the table.      
+        data_tests:
+          - unique 
+          - not_null
+      - name: nation_id  
+        description: Foreign key in the table. Join based on nation_id in stg_tpch__nations.                   
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__nations')      
+                field: nation_id          
+  - name: stg_tpch__line_items   
+    description: One row per order line. Composite key is made from line_number and order_id.   
+    columns:
+      - name: order_id 
+        description: Part of composite primary key in the table. Join on order_id in stg_tpch__orders.   
+        data_tests:
+          - not_null      
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__orders')      
+                field: order_id         
+      - name: line_number  
+        description: Part of composite primary key in the table.       
+        data_tests:
+          - not_null
+      - name: line_status
+        description: Status of the line item in Order. O means Open and F means Fulfilled.     
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['O', 'F']
+      - name: return_flag
+        description: Return status for the line where R is returned, A is accepted, N is not yet received (no return decision as of the dataset date).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['N', 'A', 'R']
+      - name: part_id   
+        description: Foreign key in the table. Join based on part_id in stg_tpch__parts.                        
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__parts')      
+                field: part_id           
+      - name: supplier_id 
+        description: Foreign key in the table. Join based on supplier_id in stg_tpch__suppliers.                    
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__suppliers')       
+                field: supplier_id          
+  - name: stg_tpch__part_suppliers    
+    description: One row for each part and supplier. Composite key is made from supplier_id and part_id.        
+    columns:
+      - name: supplier_id 
+        description: Part of composite primary key in the table. Join on supplier_id in stg_tpch__suppliers.   
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__suppliers')       
+                field: supplier_id           
+      - name: part_id    
+        description: Part of composite primary key in the table. Join on part_id in stg_tpch__parts.      
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_tpch__parts')      
+                field: part_id        

@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: fct_orders_incremental         
+    description: One row per order. Source is stg_tpch__orders. Materialized as incremental with unique_key order_id (set in the model's config()). Each run adds only orders with an order_date later than the max order_date already in the table. Changes to orders already loaded (e.g. status O to F) are not picked up; run with --full-refresh to rebuild.
+  - name: orders_by_day       
+    description: One row per day. Source is stg_tpch__orders. Materialized as a table via the marts folder default in dbt_project.yml.
+    columns:
+      - name: order_date       
+        description: Primary key in the table. Also the key on which the code groups.  
+      - name: total_orders       
+        description: count of rows/order_id in the orders table for the grouping (date in this case).
+      - name: total_order_value
+        description: sum of total_price in orders table for the grouping (date in this case).
+
+

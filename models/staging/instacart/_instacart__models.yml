@@ -1,0 +1,158 @@
+version: 2
+
+models:
+  - name: stg_instacart__aisles
+    description: One row per aisle. Primary key aisle_id.
+    columns:
+      - name: aisle_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: aisle_name
+        description: Aisle name, e.g. fresh fruits.
+
+  - name: stg_instacart__departments
+    description: One row per department. Primary key department_id.
+    columns:
+      - name: department_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: department_name
+        description: Department name, e.g. produce.
+
+  - name: stg_instacart__products
+    description: One row per product. Primary key product_id.
+    columns:
+      - name: product_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: product_name
+        description: Product name.
+      - name: aisle_id
+        description: Foreign key to stg_instacart__aisles.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_instacart__aisles')
+                field: aisle_id
+      - name: department_id
+        description: Foreign key to stg_instacart__departments.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_instacart__departments')
+                field: department_id
+
+  - name: stg_instacart__orders
+    description: One row per order, all eval_set values (prior, train, test). Primary key order_id.
+    columns:
+      - name: order_id
+        description: Primary key.
+        data_tests:
+          - unique
+          - not_null
+      - name: user_id
+        description: Customer who placed the order.
+        data_tests:
+          - not_null
+      - name: eval_set
+        description: >
+          Dataset split. prior = all orders before the user's latest one;
+          train = latest order for some users (lines in order_products__train);
+          test = latest order for the rest (no order lines).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['prior', 'train', 'test']
+      - name: order_number
+        description: Sequence of the order for the user (1 = first order).
+        data_tests:
+          - not_null
+      - name: order_dow
+        description: Day of week the order was placed, 0–6. Instacart does not document which day 0 is.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1, 2, 3, 4, 5, 6]
+                quote: false
+      - name: order_hour_of_day
+        description: Hour of day the order was placed, 0–23.
+      - name: days_since_prior_order
+        description: Days since the user's previous order, capped at 30 (30 = 30 or more). Null on a user's first order.
+
+  - name: stg_instacart__order_products__prior
+    description: One row per product per order, prior orders only. Composite key order_id + product_id.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['order_id', 'product_id']
+    columns:
+      - name: order_id
+        description: Part of the composite key. Foreign key to stg_instacart__orders.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_instacart__orders')
+                field: order_id
+      - name: product_id
+        description: Part of the composite key. Foreign key to stg_instacart__products.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_instacart__products')
+                field: product_id
+      - name: add_to_cart_order
+        description: Position the product was added to the cart (1 = first).
+      - name: reordered
+        description: 1 if the user had bought this product in an earlier order, else 0. Always 0 on a first order.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+  - name: stg_instacart__order_products__train
+    description: One row per product per order, train orders only. Composite key order_id + product_id.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: ['order_id', 'product_id']
+    columns:
+      - name: order_id
+        description: Part of the composite key. Foreign key to stg_instacart__orders.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_instacart__orders')
+                field: order_id
+      - name: product_id
+        description: Part of the composite key. Foreign key to stg_instacart__products.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_instacart__products')
+                field: product_id
+      - name: add_to_cart_order
+        description: Position the product was added to the cart (1 = first).
+      - name: reordered
+        description: 1 if the user had bought this product in an earlier order, else 0.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false

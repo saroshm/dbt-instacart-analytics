@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: instacart
+    description: >
+      Instacart Market Basket Analysis dataset from Kaggle (2017): about 3.4M grocery
+      orders from 200K+ anonymized users. CSV files were loaded into Snowflake with
+      COPY INTO (setup/02_load_instacart.sql). orders.eval_set splits each user's
+      history: prior = all orders before the user's latest one; train = the latest
+      order for some users, with its products in order_products__train; test = the
+      latest order for the remaining users, with its products withheld (no order-lines data).
+    database: raw
+    schema: instacart
+    tables:
+      - name: aisles
+        description: One row per aisle. Primary key aisle_id. 
+      - name: products
+        description: One row per product. Primary key product_id. 
+      - name: departments
+        description: One row per department. Primary key department_id.
+      - name: orders
+        description: One row per order. Primary key order_id. 
+      - name: order_products__prior
+        description: One row per product per order. Primary key on product_id and order_id. Prior data set.
+      - name: order_products__train
+        description: One row per product per order. Primary key on product_id and order_id. Training data set.
+

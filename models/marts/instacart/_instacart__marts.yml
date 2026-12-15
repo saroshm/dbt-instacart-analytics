@@ -1,0 +1,389 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: One row per order. Source is stg_instacart__orders, prior and train only, with test orders excluded because they have no lines.
+    semantic_model:
+      enabled: true
+    agg_time_dimension: order_date
+    columns:
+      - name: order_id
+        description: Primary key for the table.
+        entity:
+          type: primary
+          name: order
+        data_tests:
+          - unique
+          - not_null
+
+      - name: user_id
+        description: Customer who placed the order. Foreign key to dim_users.
+        entity:
+          type: foreign
+          name: user
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_users')
+                field: user_id
+
+      - name: eval_set
+        description: Whether the order is in the prior or train set. Test orders are filtered out.
+        dimension:
+          type: categorical
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['prior', 'train']
+
+      - name: order_dow
+        description: Day of the week the order was placed (0–6; Instacart doesn't document the mapping, 0 = Sunday is assumed).
+        dimension:
+          type: categorical
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 6
+
+      - name: order_hour_of_day
+        description: Hour of the day the order was placed (0–23).
+        dimension:
+          type: categorical
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 23
+
+      - name: days_since_prior_order
+        description: Days since the customer's previous order. 0 for same-day orders, null for first orders, capped at 30 (30 = 30 or more).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 30
+
+      - name: order_number
+        description: Order's position in the customer's sequence (1 = first order).
+
+      - name: order_date
+        description: Synthetic order date. Each customer's first order is anchored at 2017-01-01; later orders add the running total of days_since_prior_order. Relative, not a real calendar date. Gaps are capped at 30, so dates are a lower bound.
+        granularity: day
+        dimension:
+          type: time
+        data_tests:
+          - not_null
+
+    metrics:
+      - name: orders
+        description: Number of orders.
+        type: simple
+        agg: count
+        expr: 1
+
+      - name: customers
+        description: Number of customers.
+        type: simple
+        agg: count_distinct
+        expr: user_id
+
+      - name: median_order_gap_days
+        description: Median days between orders, excluding first and same-day orders.
+        type: simple
+        agg: median
+        expr: case when days_since_prior_order > 0 then days_since_prior_order else null end
+
+
+  - name: fct_order_products
+    description: One row per product per order. Source is int_order_products_users, prior and train only. Keeps first-order lines and single-item orders; KPIs filter them out.
+    semantic_model:
+      enabled: true
+    agg_time_dimension: order_date
+    primary_entity: order_line
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - order_id
+              - product_id
+    columns:
+      - name: order_id
+        description: Unique ID of the order. Foreign key to fct_orders.
+        entity:
+          type: foreign
+          name: order
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fct_orders')
+                field: order_id
+
+      - name: product_id
+        description: Unique ID of the product. Foreign key to dim_products.
+        entity:
+          type: foreign
+          name: product
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_products')
+                field: product_id
+
+      - name: user_id
+        description: Customer who placed the order. Foreign key to dim_users.
+        entity:
+          type: foreign
+          name: user
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_users')
+                field: user_id
+
+      - name: reordered
+        description: 1 if the customer has ordered this product before, 0 if it's the first time. Always 0 on a customer's first order.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+      - name: add_to_cart_order
+        description: Position at which the product was added to the cart (1 = first).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+      - name: basket_size
+        description: Number of products in the order (the largest add_to_cart_order in the order).
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+      - name: is_first_order
+        description: True if this line belongs to the customer's first order.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+
+      - name: eval_set
+        description: Whether the order is in the prior or train set. Test orders have no lines.
+        dimension:
+          type: categorical
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['prior', 'train']
+
+      - name: order_number
+        description: Order's position in the customer's sequence (1 = first order).
+
+      - name: order_date
+        description: Synthetic order date, inherited from fct_orders. Relative, not a real calendar date.
+        granularity: day
+        dimension:
+          type: time
+        data_tests:
+          - not_null
+
+    metrics:
+      - name: order_lines
+        description: Number of lines.
+        type: simple
+        agg: count
+        expr: 1
+
+      - name: reordered_lines
+        description: Number of reordered lines.
+        type: simple
+        agg: sum
+        expr: reordered
+
+      - name: avg_add_to_cart_position
+        description: Avg cart position of the line where basket size is more than 1.
+        type: simple
+        agg: average
+        expr: case when basket_size > 1 then (add_to_cart_order - 1) / (basket_size - 1) else null end
+
+  - name: dim_products
+    description: One row per product (all 49,688, including products never ordered). Built from stg_instacart__products, left-joined to aisles, departments and order-line aggregates from int_order_products_users.
+    semantic_model:
+      enabled: true
+    columns:
+      - name: product_id
+        description: Primary key for the table.
+        entity:
+          type: primary
+          name: product
+        data_tests:
+          - unique
+          - not_null
+
+      - name: product_name
+        description: Product name.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+
+      - name: aisle_name
+        description: Aisle the product belongs to.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+
+      - name: department_name
+        description: Department the product belongs to.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+
+      - name: order_line_count
+        description: Total order lines for the product across prior and train orders. 0 for products never ordered.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+
+      - name: reorder_rate
+        description: Reordered lines ÷ all lines. Null for products with fewer than 100 lines.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+          - rate_null_below_min:
+              arguments:
+                count_column: order_line_count
+                min_count: 100
+
+      - name: avg_add_to_cart_position
+        description: Average normalized cart position, (add_to_cart_order − 1) ÷ (basket_size − 1), excluding single-item orders. 0 = added first, 1 = added last. Null below 100 scored lines.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+
+      - name: segment
+        description: habitual if reorder_rate ≥ 0.6, otherwise one-off. Null when reorder_rate is null.
+        dimension:
+          type: categorical
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['habitual', 'one-off']
+
+  - name: dim_users
+    description: One row per customer (206,209). Built from stg_instacart__orders and int_order_products_users, prior and train only. Instacart provides no descriptive customer attributes, so all columns are derived.
+    semantic_model:
+      enabled: true
+    columns:
+      - name: user_id
+        description: Primary key for the table.
+        entity:
+          type: primary
+          name: user
+        data_tests:
+          - unique
+          - not_null
+
+      - name: order_count
+        description: Number of prior and train orders.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+      - name: median_days_between_orders
+        description: Median days_since_prior_order, excluding first and same-day orders. Capped at 30. Null for 14 customers whose repeat orders were all same-day.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+                max_value: 30
+          - not_null:
+              config: 
+                severity: error
+                warn_if: ">0"
+                error_if: ">50"
+
+      - name: order_frequency_segment
+        description: Bucket of median_days_between_orders. 1_weekly (≤ 7), 2_fortnightly (8–14), 3_every_3_weeks (15–21), 4_monthly (22–29), 5_infrequent (30, the cap; means 30 or more). Null when the median is null.
+        dimension:
+          type: categorical
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['1_weekly', '2_fortnightly', '3_every_3_weeks', '4_monthly', '5_infrequent']
+
+      - name: preferred_order_dow
+        description: Day of week with the most orders (0–6). Ties go to the lowest day, which inflates day 0. 0 = Sunday is assumed.
+        dimension:
+          type: categorical
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 6
+
+      - name: scored_line_count
+        description: Order lines excluding the customer's first order.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 1
+
+      - name: reorder_rate
+        description: Reordered lines ÷ scored lines. Null for customers with fewer than 30 scored lines.
+        data_tests:
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
+          - rate_null_below_min:
+              arguments:
+                count_column: scored_line_count
+                min_count: 30
+
+      - name: is_habitual
+        description: True if reorder_rate ≥ 0.70, false if below, null when reorder_rate is null. 20.5% of rated customers are habitual.
+        dimension:
+          type: categorical
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+
+metrics:
+  - name: product_reorder_rate
+    description: Reordered lines ÷ all order lines.
+    type: ratio
+    numerator: reordered_lines
+    denominator: order_lines
+
+  - name: habitual_customer_share
+    description: Share of rated customers who are habitual.
+    type: ratio
+    numerator:
+      name: customers 
+      alias: habitual_customers
+      filter: "{{ Dimension('user__is_habitual') }} = true"
+    denominator:
+      name: customers 
+      alias: rated_customers
+      filter: "{{ Dimension('user__is_habitual') }} is not null"

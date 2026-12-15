@@ -1,0 +1,13 @@
+version: 2
+
+models:
+  - name: metricflow_time_spine
+    description: One row per day, 2017-01-01 to 2018-12-31. Calendar used by MetricFlow for gap-filling, time grains and cumulative metrics
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+        data_tests:
+          - not_null
+          - unique

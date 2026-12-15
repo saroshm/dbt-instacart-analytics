@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: tpch
+    description: TPC-H benchmark sample data, scale factor 1 (tpch_sf1).
+    database: snowflake_sample_data
+    schema: tpch_sf1
+    tables:
+      - name: customer
+        description: One row per customer. Primary key c_custkey. 
+      - name: orders
+        description: One row per order. Primary key o_orderkey. 
+        columns:
+          - name: o_orderstatus
+            description: '{{ doc("order_status") }}'
+      - name: lineitem
+        description: One row per line for each order. Primary key on L_ORDERKEY & L_LINENUMBER.
+      - name: part
+        description: One row per part. Primary key P_PARTKEY. 
+      - name: partsupp
+        description: One row per part from each supplier. Primary key on PS_PARTKEY & PS_SUPPKEY.
+      - name: supplier
+        description: One row per supplier. Primary key S_SUPPKEY. 
+      - name: nation
+        description: One row per nation. Primary key N_NATIONKEY. 
+      - name: region
+        description: One row per region. Primary key R_REGIONKEY. 
