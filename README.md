@@ -1,15 +1,17 @@
-Welcome to your new dbt project!
+# Instacart Analytics with dbt and Snowflake
 
-### Using the starter project
+This project turns raw Instacart order data into tested, documented tables for analysing what customers reorder, how often they order, and which customers and products are habitual.
 
-Try running the following commands:
-- dbt run
-- dbt test
+It uses the public Instacart Market Basket Analysis dataset: about 33.8 million order lines from 3.3 million orders, 206,000 customers and 50,000 products.
 
+## What's inside
 
-### Resources:
-- Learn more about dbt [in the docs](https://docs.getdbt.com/docs/introduction)
-- Check out [Discourse](https://discourse.getdbt.com/) for commonly asked questions and answers
-- Join the [dbt community](https://getdbt.com/community) to learn from other analytics engineers
-- Find [dbt events](https://events.getdbt.com) near you
-- Check out [the blog](https://blog.getdbt.com/) for the latest news on dbt's development and best practices
+- **Staging:** one cleaned, renamed view per source table
+- **Intermediate:** order lines joined to their orders and customers
+- **Marts:** two fact tables (orders, order lines) and two dimensions (products, users)
+- **Metrics:** reorder rate, days between orders, cart position and habitual customer share, defined in the dbt Semantic Layer
+- **Data quality:** generic, singular and custom tests, with warning and error thresholds
+
+The repo also contains a smaller practice project built on Snowflake's TPC-H sample data.
+
+Author: Sarosh Mustafa
