@@ -368,6 +368,32 @@ models:
               arguments:
                 values: [true, false]
                 quote: false
+                
+  - name: agg_department_reorders
+    description: One row per department. Reorder rate and order line volume, showing which departments drive repeat purchases. Built from int_order_products_users, left-joined to dim_products.
+    columns:
+      - name: department_id
+        description: Primary key for the table.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: department_name
+        description: Department name.
+        data_tests:
+          - not_null
+
+      - name: dept_line_count
+        description: Total order lines for the department, one per product in an order. Includes products with fewer than 100 lines.
+
+      - name: dept_reorder_rate
+        description: Reordered lines ÷ all lines in the department. 0 = no lines reordered, 1 = all lines reordered.
+        data_tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              arguments:
+                min_value: 0
+                max_value: 1
 
 metrics:
   - name: product_reorder_rate
